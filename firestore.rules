@@ -1,0 +1,310 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helpers generales de identidad, estado y validación
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && ('email' in request.auth.token)
+        && request.auth.token.email.lower() == 'matiascampero41@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidRole(role) {
+      return role in ['Docente', 'Estudiante', 'Investigador/a', 'Visitante'];
+    }
+
+    function isValidRoute(route) {
+      return route in [
+        'explorar',
+        'cartografia',
+        'juegos',
+        'biblioteca',
+        'multimedia',
+        'actualidad',
+        'desafio',
+        'aprende',
+        'crear',
+        'geoarte',
+        'cursos',
+        'revista',
+        'comunidad',
+        'geonexo'
+      ];
+    }
+
+    function isValidBookmarkType(itemType) {
+      return itemType in ['recurso', 'articulo', 'mapa', 'taller', 'comunidad'];
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidEmailMatch(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 160
+        && ('email' in request.auth.token)
+        && email.lower() == request.auth.token.email.lower();
+    }
+
+    function isValidUserProfileCreate(uid, data) {
+      return data.keys().hasOnly(['uid', 'name', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && isValidString(data.name, 2, 80)
+        && isValidEmailMatch(data.email)
+        && isValidRole(data.role)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRevistaCode(code) {
+      return code is string && code.size() == 13 && code.matches('^ASF-[A-Z0-9]{4}-[A-Z0-9]{4}$');
+    }
+
+    function isValidUserProfileUpdate(data) {
+      return data.diff(existing()).affectedKeys().hasOnly(['name', 'role', 'updatedAt'])
+        && data.uid == existing().uid
+        && data.email == existing().email
+        && data.createdAt == existing().createdAt
+        && isValidString(data.name, 2, 80)
+        && isValidRole(data.role)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRevistaUnlockByCode(uid, data) {
+      return existing().get('revistaUnlocked', false) == false
+        && data.diff(existing()).affectedKeys().hasOnly(['revistaUnlocked', 'revistaCodeUsed', 'updatedAt'])
+        && data.uid == existing().uid
+        && data.email == existing().email
+        && data.createdAt == existing().createdAt
+        && data.revistaUnlocked == true
+        && isValidRevistaCode(data.revistaCodeUsed)
+        && data.updatedAt == request.time
+        && exists(/databases/$(database)/documents/revista_codes/$(data.revistaCodeUsed))
+        && get(/databases/$(database)/documents/revista_codes/$(data.revistaCodeUsed)).data.used == false
+        && getAfter(/databases/$(database)/documents/revista_codes/$(data.revistaCodeUsed)).data.used == true
+        && getAfter(/databases/$(database)/documents/revista_codes/$(data.revistaCodeUsed)).data.usedByUid == uid
+        && getAfter(/databases/$(database)/documents/revista_codes/$(data.revistaCodeUsed)).data.usedAt == request.time;
+    }
+
+    function isValidUserProfileAdminRevistaUpdate(data) {
+      return data.diff(existing()).affectedKeys().hasOnly(['revistaUnlocked', 'updatedAt'])
+        && data.uid == existing().uid
+        && data.email == existing().email
+        && data.createdAt == existing().createdAt
+        && data.revistaUnlocked is bool
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRevistaCodeCreate(codeId, data) {
+      return data.keys().hasOnly(['code', 'used', 'usedByUid', 'usedByEmail', 'createdAt', 'usedAt'])
+        && data.code == codeId
+        && isValidRevistaCode(data.code)
+        && data.used == false
+        && data.usedByUid == null
+        && data.usedByEmail == null
+        && data.createdAt == request.time
+        && data.usedAt == null;
+    }
+
+    function isValidRevistaCodeRedeem(data) {
+      return existing().used == false
+        && data.diff(existing()).affectedKeys().hasOnly(['used', 'usedByUid', 'usedByEmail', 'usedAt'])
+        && data.code == existing().code
+        && data.createdAt == existing().createdAt
+        && data.used == true
+        && data.usedByUid == request.auth.uid
+        && isValidEmailMatch(data.usedByEmail)
+        && data.usedAt == request.time;
+    }
+
+    function isValidRevistaCodeAdminUpdate(data) {
+      return data.diff(existing()).affectedKeys().hasOnly(['used', 'usedByUid', 'usedByEmail', 'usedAt'])
+        && data.code == existing().code
+        && data.createdAt == existing().createdAt
+        && data.used is bool;
+    }
+
+    function isValidBookmarkCreate(uid, bookmarkId, data) {
+      return data.keys().hasOnly([
+          'uid',
+          'itemId',
+          'type',
+          'title',
+          'category',
+          'route',
+          'summary',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid == uid
+        && data.itemId == bookmarkId
+        && isValidId(data.itemId)
+        && isValidBookmarkType(data.type)
+        && isValidString(data.title, 2, 160)
+        && isValidString(data.category, 2, 80)
+        && isValidRoute(data.route)
+        && isValidString(data.summary, 0, 360)
+        && (!('note' in data) || isValidString(data.note, 0, 240))
+        && data.createdAt == request.time
+        && (!('updatedAt' in data) || data.updatedAt == request.time);
+    }
+
+    function isValidBookmarkNoteUpdate(uid, bookmarkId, data) {
+      return data.diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt'])
+        && data.uid == uid
+        && data.itemId == bookmarkId
+        && data.createdAt == existing().createdAt
+        && isValidString(data.note, 0, 240)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSubmissionCreate(data) {
+      return data.keys().hasOnly([
+          'uid',
+          'channel',
+          'category',
+          'title',
+          'description',
+          'author',
+          'institution',
+          'status',
+          'createdAt'
+        ])
+        && data.uid == request.auth.uid
+        && data.channel in ['crear', 'comunidad']
+        && isValidString(data.category, 2, 80)
+        && isValidString(data.title, 3, 120)
+        && isValidString(data.description, 10, 1500)
+        && isValidString(data.author, 2, 80)
+        && isValidString(data.institution, 0, 100)
+        && data.status == 'En revisión'
+        && data.createdAt == request.time;
+    }
+
+    function isValidSubmissionAdminUpdate(data) {
+      return data.diff(existing()).affectedKeys().hasOnly(['status'])
+        && data.status in ['En revisión', 'Publicado']
+        && data.uid == existing().uid
+        && data.createdAt == existing().createdAt;
+    }
+
+    function isValidMapiTopic(topic) {
+      return topic in ['Revista', 'Cartografía', 'Biblioteca', 'Docentes', 'Comunidad', 'Cuenta', 'GeoNexo', 'General'];
+    }
+
+    function isValidMapiLogCreate(data) {
+      return data.keys().hasOnly([
+          'message',
+          'replyPreview',
+          'topic',
+          'uid',
+          'userEmail',
+          'userName',
+          'userRole',
+          'createdAt'
+        ])
+        && isValidString(data.message, 1, 500)
+        && isValidString(data.replyPreview, 0, 200)
+        && isValidMapiTopic(data.topic)
+        && (data.uid == null || (isSignedIn() && data.uid == request.auth.uid))
+        && (data.userEmail == null || (isSignedIn() && isValidEmailMatch(data.userEmail)))
+        && isValidString(data.userName, 1, 80)
+        && isValidRole(data.userRole)
+        && data.createdAt == request.time;
+    }
+
+    // Perfiles privados de usuario (lectura para dueño o admin; escritura solo dueño)
+    match /users/{uid} {
+      allow get: if (isOwner(uid) && isValidId(uid)) || isAdmin();
+      allow list: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) && isValidId(uid) && isValidUserProfileCreate(uid, incoming());
+      allow update: if (isOwner(uid) && isValidId(uid) && (
+          isValidUserProfileUpdate(incoming()) ||
+          isValidRevistaUnlockByCode(uid, incoming())
+        ))
+        || (isAdmin() && isValidId(uid) && isValidUserProfileAdminRevistaUpdate(incoming()));
+      allow delete: if false;
+
+      // Subcolección acotada de guardados / favoritos del usuario
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(uid) && isValidId(uid) && isValidId(bookmarkId);
+        allow list: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && isValidId(uid)
+          && isValidId(bookmarkId)
+          && isValidBookmarkCreate(uid, bookmarkId, incoming());
+        allow update: if isOwner(uid)
+          && isValidId(uid)
+          && isValidId(bookmarkId)
+          && isValidBookmarkNoteUpdate(uid, bookmarkId, incoming());
+        allow delete: if isOwner(uid) && isValidId(uid) && isValidId(bookmarkId);
+      }
+    }
+
+    // Aportes de Crear y Comunidad (creación verificada; moderación exclusiva de admin)
+    match /submissions/{submissionId} {
+      allow get: if isAdmin()
+        || (isSignedIn() && isValidId(submissionId) && resource.data.uid == request.auth.uid)
+        || (isValidId(submissionId) && resource.data.status == 'Publicado');
+      allow list: if isAdmin()
+        || (isSignedIn() && resource.data.uid == request.auth.uid)
+        || resource.data.status == 'Publicado';
+      allow create: if isVerifiedEmail()
+        && isValidId(submissionId)
+        && isValidSubmissionCreate(incoming());
+      allow update: if isAdmin() && isValidId(submissionId) && isValidSubmissionAdminUpdate(incoming());
+      allow delete: if isAdmin() && isValidId(submissionId);
+    }
+
+    // Códigos únicos de un solo uso para desbloquear Aula Sin Fronteras Nº 1
+    match /revista_codes/{codeId} {
+      allow get: if isAdmin() || (isSignedIn() && isValidId(codeId) && isValidRevistaCode(codeId));
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidRevistaCode(codeId) && isValidRevistaCodeCreate(codeId, incoming());
+      allow update: if (isAdmin() && isValidRevistaCode(codeId) && isValidRevistaCodeAdminUpdate(incoming()))
+        || (isSignedIn() && isValidRevistaCode(codeId) && isValidRevistaCodeRedeem(incoming()));
+      allow delete: if isAdmin() && isValidId(codeId);
+    }
+
+    // Registro de consultas e intereses del asistente Mapi (creación validada; lectura/borrado solo admin)
+    match /mapi_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isValidMapiLogCreate(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+
+    // Cierre por defecto para cualquier otra ruta
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

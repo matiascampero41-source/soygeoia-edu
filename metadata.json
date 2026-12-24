@@ -1,0 +1,6 @@
+{
+  "name": "UCO · Laboratorio de Geografía",
+  "description": "Plataforma editorial, educativa y tecnológica del Profesorado de Geografía. Geografía · Tecnología · Educación.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

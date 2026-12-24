@@ -1,0 +1,332 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil privado de un usuario registrado en SOY GEOIA.EDU (almacenado en users/{uid}).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID de Firebase Authentication igual al ID del documento.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Nombre completo o nombre para mostrar en el laboratorio.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "description": "Correo electrónico verificado o registrado del usuario.",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "description": "Rol declarativo del perfil (nunca otorga privilegios administrativos).",
+          "enum": ["Docente", "Estudiante", "Investigador/a", "Visitante"]
+        },
+        "revistaUnlocked": {
+          "type": "boolean",
+          "description": "Indica si la cuenta desbloqueó Aula Sin Fronteras Nº 1 con un código único válido."
+        },
+        "revistaCodeUsed": {
+          "type": "string",
+          "description": "Código único canjeado por la cuenta para desbloquear la revista.",
+          "pattern": "^ASF-[A-Z0-9]{4}-[A-Z0-9]{4}$",
+          "minLength": 13,
+          "maxLength": 13
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp del servidor al crear el perfil (request.time).",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp del servidor en la última actualización (request.time).",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "role", "createdAt", "updatedAt"],
+      "additionalProperties": false
+    },
+    "RevistaCode": {
+      "title": "RevistaCode",
+      "description": "Código único de un solo uso para desbloquear Aula Sin Fronteras Nº 1 (almacenado en revista_codes/{code}).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Código único en mayúsculas con formato ASF-XXXX-XXXX.",
+          "pattern": "^ASF-[A-Z0-9]{4}-[A-Z0-9]{4}$",
+          "minLength": 13,
+          "maxLength": 13
+        },
+        "used": {
+          "type": "boolean",
+          "description": "Indica si el código ya fue canjeado."
+        },
+        "usedByUid": {
+          "type": ["string", "null"],
+          "description": "UID del usuario que canjeó el código (null si está disponible).",
+          "maxLength": 128
+        },
+        "usedByEmail": {
+          "type": ["string", "null"],
+          "description": "Correo del usuario que canjeó el código (null si está disponible).",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp del servidor al generar el código.",
+          "format": "date-time"
+        },
+        "usedAt": {
+          "type": ["string", "null"],
+          "description": "Timestamp del servidor al canjear el código (null si está disponible).",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "used", "usedByUid", "usedByEmail", "createdAt", "usedAt"],
+      "additionalProperties": false
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Recurso, artículo o mapa guardado por el usuario (subcolección users/{uid}/bookmarks/{bookmarkId}).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID del propietario del guardado.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "itemId": {
+          "type": "string",
+          "description": "Identificador estable del recurso o artículo guardado.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "type": {
+          "type": "string",
+          "description": "Categoría editorial del elemento guardado.",
+          "enum": ["recurso", "articulo", "mapa", "taller", "comunidad"]
+        },
+        "title": {
+          "type": "string",
+          "description": "Título legible del elemento guardado.",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "description": "Etiqueta temática o sección editorial.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "route": {
+          "type": "string",
+          "description": "Ruta interna del SPA hacia el elemento.",
+          "enum": [
+            "explorar",
+            "cartografia",
+            "juegos",
+            "biblioteca",
+            "multimedia",
+            "actualidad",
+            "desafio",
+            "aprende",
+            "crear",
+            "geoarte",
+            "cursos",
+            "revista",
+            "comunidad",
+            "geonexo"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Breve descripción para vista previa en Mi Perfil.",
+          "minLength": 0,
+          "maxLength": 360
+        },
+        "note": {
+          "type": "string",
+          "description": "Nota personal opcional del usuario sobre el recurso guardado.",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp del servidor al guardar el elemento.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp del servidor al editar la nota personal.",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "itemId", "type", "title", "category", "route", "summary", "createdAt"],
+      "additionalProperties": false
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Aporte o propuesta enviada desde Crear o Comunidad por usuarios autenticados y con correo verificado.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID del autor autenticado.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "channel": {
+          "type": "string",
+          "description": "Sección de origen del envío.",
+          "enum": ["crear", "comunidad"]
+        },
+        "category": {
+          "type": "string",
+          "description": "Línea temática o tipo de aporte.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "description": "Título claro de la propuesta.",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "description": "Recorte territorial, objetivos pedagógicos o desarrollo.",
+          "minLength": 10,
+          "maxLength": 1500
+        },
+        "author": {
+          "type": "string",
+          "description": "Nombre, cátedra o equipo visible del autor.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "institution": {
+          "type": "string",
+          "description": "Institución o pertenencia declarada (opcional).",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "description": "Estado editorial: 'En revisión' al crear; solo admin puede cambiarlo a 'Publicado'.",
+          "enum": ["En revisión", "Publicado"]
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp del servidor al enviar la propuesta.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "channel",
+        "category",
+        "title",
+        "description",
+        "author",
+        "institution",
+        "status",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
+    "MapiLog": {
+      "title": "MapiLog",
+      "description": "Registro de consultas e intereses del asistente Mapi (almacenado en mapi_logs/{logId}).",
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string",
+          "description": "Texto enviado o elegido por el usuario.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "replyPreview": {
+          "type": "string",
+          "description": "Extracto breve de la respuesta de Mapi.",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "topic": {
+          "type": "string",
+          "description": "Categoría temática detectada de la consulta.",
+          "enum": ["Revista", "Cartografía", "Biblioteca", "Docentes", "Comunidad", "Cuenta", "GeoNexo", "General"]
+        },
+        "uid": {
+          "type": ["string", "null"],
+          "description": "UID del usuario autenticado o null si es visitante sin sesión.",
+          "maxLength": 128
+        },
+        "userEmail": {
+          "type": ["string", "null"],
+          "description": "Correo electrónico del usuario autenticado o null si es visitante.",
+          "maxLength": 160
+        },
+        "userName": {
+          "type": "string",
+          "description": "Nombre visible del usuario o 'Visitante'.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "userRole": {
+          "type": "string",
+          "description": "Rol del usuario o 'Visitante'.",
+          "enum": ["Docente", "Estudiante", "Investigador/a", "Visitante"]
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp del servidor al registrar la consulta (request.time).",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "message",
+        "replyPreview",
+        "topic",
+        "uid",
+        "userEmail",
+        "userName",
+        "userRole",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil privado del usuario. Solo legible y editable por el propio uid; revistaUnlocked solo se activa por transacción con código válido o por admin."
+    },
+    "/users/{uid}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Elementos guardados del usuario en subcolección acotada. Solo accesible por el propio uid."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Aportes de Crear y Comunidad. Solo creación con correo verificado; listado restringido a documentos propios, publicados o admin."
+    },
+    "/revista_codes/{code}": {
+      "schema": { "$ref": "#/entities/RevistaCode" },
+      "description": "Códigos únicos de un solo uso para Aula Sin Fronteras Nº 1. Creación, listado y borrado exclusivos de admin; lectura puntual y canje atómico permitidos para usuarios autenticados."
+    },
+    "/mapi_logs/{logId}": {
+      "schema": { "$ref": "#/entities/MapiLog" },
+      "description": "Registro de conversaciones e intereses del asistente Mapi. Creación validada abierta para usuarios y visitantes; lectura, listado y eliminación exclusivos de admin."
+    }
+  }
+}
